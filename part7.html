@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Phaser Explosion</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.js"></script>
+    <style>
+        body { margin: 0; padding: 0; background: #000; }
+    </style>
+</head>
+<body>
+
+<script>
+// Configuración general del juego
+var config = {
+    type: Phaser.AUTO,
+    width: 800,
+    height: 600,
+    physics: {
+        default: 'arcade',
+        arcade: {
+            gravity: { y: 300 },
+            debug: false
+        }
+    },
+    scene: {
+        preload: preload,
+        create: create,
+        update: update
+    }
+};
+
+var player;
+var platforms;
+var bombs;
+var cursors;
+
+var game = new Phaser.Game(config);
+
+function preload() {
+    this.load.image('sky', 'assets/sky.png');
+    this.load.image('ground', 'assets/platform.png');
+    this.load.image('bomb', 'assets/bomb.png');
+
+    // Nuevo spritesheet explosion.png (4 frames de 512x512)
+    this.load.spritesheet('bombExplode', 'assets/explosion.png', {
+        frameWidth: 512,
+        frameHeight: 512
+    });
+
+    // Spritesheet del jugador
+    this.load.spritesheet('dude', 'assets/dude.png', {
+        frameWidth: 32,
+        frameHeight: 48
+    });
+}
+
+function create() {
+    this.add.image(400, 300, 'sky');
+
+    // Plataformas
+    platforms = this.physics.add.staticGroup();
+    platforms.create(400, 568, 'ground').setScale(2).refreshBody();
+
+    // Grupo de bombas
+    bombs = this.physics.add.group({
+        defaultKey: 'bomb',
+        bounceY: 0.2,
+        collideWorldBounds: true
+    });
+
+    // Crear bombas cada 500ms
+    this.time.addEvent({
+        delay: 500,
+        callback: createBomb,
+        loop: true
+    });
+
+    // Jugador
+    player = this.physics.add.sprite(100, 450, 'dude');
+    player.setBounce(0.2);
+    player.setCollideWorldBounds(true);
+
+    // Animaciones del jugador
+    this.anims.create({
+        key: 'left',
+        frames: this.anims.generateFrameNumbers('dude', { start: 0, end: 3 }),
+        frameRate: 10,
+        repeat: -1
+    });
+
+    this.anims.create({
+        key: 'turn',
+        frames: [{ key: 'dude', frame: 4 }],
+        frameRate: 20
+    });
+
+    this.anims.create({
+        key: 'right',
+        frames: this.anims.generateFrameNumbers('dude', { start: 5, end: 8 }),
+        frameRate: 10,
+        repeat: -1
+    });
+
+    // Animación de explosión
+    this.anims.create({
+        key: 'explode',
+        frames: this.anims.generateFrameNumbers('bombExplode', { start: 0, end: 3 }),
+        frameRate: 12,
+        repeat: 0
+    });
+
+    cursors = this.input.keyboard.createCursorKeys();
+
+    // Colisiones
+    this.physics.add.collider(player, platforms);
+    this.physics.add.collider(bombs, platforms, explodeBomb, null, this);
+    this.physics.add.collider(bombs, player, explodeBomb, null, this);
+}
+
+function update() {
+    if (cursors.left.isDown) {
+        player.setVelocityX(-160);
+        player.anims.play('left', true);
+
+    } else if (cursors.right.isDown) {
+        player.setVelocityX(160);
+        player.anims.play('right', true);
+
+    } else {
+        player.setVelocityX(0);
+        player.anims.play('turn');
+    }
+
+    if (cursors.up.isDown && player.body.touching.down) {
+        player.setVelocityY(-330);
+    }
+}
+
+function createBomb() {
+    let x = Phaser.Math.Between(100, 700);
+    bombs.create(x, -20, 'bomb');
+}
+
+// Manejo de explosión
+function explodeBomb(bomb) {
+    let x = bomb.x;
+    let y = bomb.y;
+
+    bomb.disableBody(true, true);
+
+    // Crear sprite de explosión
+    let explosion = bomb.scene.add.sprite(x, y, 'bombExplode');
+
+    // Ajusta tamaño de la explosión en pantalla
+    explosion.setScale(0.4);
+
+    explosion.play('explode');
+
+    explosion.on('animationcomplete', () => {
+        explosion.destroy();
+        bomb.destroy();
+    });
+}
+</script>
+
+</body>
+</html>
